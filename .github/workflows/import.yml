@@ -1,0 +1,28 @@
+name: import
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/import.yml']
+permissions: {contents: write}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p tmp
+          for t in $(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName'); do
+            mkdir -p tmp/$t; gh release download "$t" -R "$GITHUB_REPOSITORY" -D tmp/$t --clobber || true
+          done
+          for f in tmp/*/*; do
+            n=$(basename "$f" | sed -E 's/^[0-9]+-//')
+            case "$n" in m*.mp3) mv -f "$f" "$n";; esac
+          done
+          rm -rf tmp
+          ls m*.mp3 | wc -l; du -sh .
+      - run: |
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          touch .nojekyll
+          git add -A m*.mp3 .nojekyll; git commit -m "add audio" && git push || true
